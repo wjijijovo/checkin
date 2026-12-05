@@ -1,27 +1,51 @@
+const BASE_URL = 'https://glados.cloud'
+
+const parseJson = async (res, label) => {
+  const text = await res.text()
+  console.log(`${label} response:`, res.status, text)
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`${label} 返回非 JSON (HTTP ${res.status}): ${text.slice(0, 200)}`)
+  }
+}
+
 const glados = async () => {
   const cookie = process.env.GLADOS
   if (!cookie) return
   try {
     const headers = {
       'cookie': cookie,
-      'referer': 'https://glados.rocks/console/checkin',
-      'user-agent': 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)',
+      'origin': BASE_URL,
+      'referer': `${BASE_URL}/console/checkin`,
+      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     }
-    const checkin = await fetch('https://glados.rocks/api/user/checkin', {
+    const checkinRes = await fetch(`${BASE_URL}/api/user/checkin`, {
       method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: '{"token":"glados.one"}',
-    }).then((r) => r.json())
-    const status = await fetch('https://glados.rocks/api/user/status', {
+      headers: { ...headers, 'content-type': 'application/json;charset=UTF-8' },
+      body: JSON.stringify({ token: 'glados.cloud' }),
+    })
+    const checkin = await parseJson(checkinRes, 'checkin')
+
+    const statusRes = await fetch(`${BASE_URL}/api/user/status`, {
       method: 'GET',
       headers,
-    }).then((r) => r.json())
+    })
+    const status = await parseJson(statusRes, 'status')
+
+    if (!status?.data || status.data.leftDays === undefined) {
+      throw new Error(
+        `获取状态失败 (code: ${status?.code}, message: ${status?.message || checkin?.message || 'unknown'})`
+      )
+    }
+
     return [
       'Checkin OK',
       `${checkin.message}`,
       `Left Days ${Number(status.data.leftDays)}`,
     ]
   } catch (error) {
+    console.error(error)
     return [
       'Checkin Error',
       `${error}`,
